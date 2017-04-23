@@ -21,14 +21,7 @@ service proxysql start
 service proxysql stop
 ```
 
-### Upgrade
-Install the new package and restart.  
-Ex:
-```bash
-wget https://github.com/sysown/proxysql/releases/download/v1.3.6/proxysql_1.3.6-ubuntu14_amd64.deb
-dpkg -i proxysql_1.3.6-ubuntu14_amd64.deb
-service proxysql restart
-```
+
 
 ### Check version
 ```bash
@@ -92,6 +85,17 @@ owners.
 Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
 
 Admin>
+```
+
+#### check version
+```mysql
+Admin> SELECT @@version;
++------------------+
+| @@version        |
++------------------+
+| 1.3.5-0-g10bf524 |
++------------------+
+1 row in set (0.00 sec)
 ```
 
 #### list available schemas and tables
@@ -266,10 +270,38 @@ Admin> SELECT * FROM runtime_global_variables WHERE variable_name LIKE 'mysql-%m
 Why aren't variables loaded at runtime immediately?
 See [wiki](https://github.com/sysown/proxysql/wiki/Multi-layer-configuration-system)
 
+- allows to verify changes before applying them.
+- all changes are loaded atomically.
+- allows rollback in case of mistakes (`UPDATE global_variables SET variable_value=2000` ... without `WHERE`).
 
-
-* MySQL Servers : backends
 ```mysql
+SELECT * FROM global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM disk.global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM runtime_global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+LOAD MYSQL VARIABLES TO RUNTIME;
+SELECT * FROM global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM disk.global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM runtime_global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SAVE MYSQL VARIABLES TO DISK;
+SET mysql-monitor_ping_interval=100000;
+SELECT * FROM global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM disk.global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM runtime_global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SAVE MYSQL VARIABLES FROM RUNTIME;
+SELECT * FROM global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM disk.global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM runtime_global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+LOAD MYSQL VARIABLES FROM DISK;
+SELECT * FROM global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM disk.global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+SELECT * FROM runtime_global_variables WHERE variable_name LIKE 'mysql-%monitor%ping%val' ORDER BY variable_name;
+```
+
+## MySQL Servers : backends
+```mysql
+Admin> SELECT * FROM mysql_servers;
+Empty set (0.00 sec)
+
 Admin> SHOW CREATE TABLE mysql_servers\G
 *************************** 1. row ***************************
        table: mysql_servers
@@ -287,6 +319,37 @@ Create Table: CREATE TABLE mysql_servers (
     comment VARCHAR NOT NULL DEFAULT '',
     PRIMARY KEY (hostgroup_id, hostname, port) )
 1 row in set (0.00 sec)
+```
+```mysql
+Admin> SELECT * FROM mysql_servers;
+Empty set (0.00 sec)
+
+Admin> INSERT INTO mysql_servers (hostgroup_id, hostname, port, weight) VALUES (0,'127.0.0.1',3306,10);
+Query OK, 1 row affected (0.00 sec)
+
+Admin> SELECT * FROM mysql_servers\G
+*************************** 1. row ***************************
+       hostgroup_id: 0
+           hostname: 127.0.0.1
+               port: 3306
+             status: ONLINE
+             weight: 10
+        compression: 0
+    max_connections: 1000
+max_replication_lag: 0
+            use_ssl: 0
+     max_latency_ms: 0
+            comment:
+1 row in set (0.00 sec)
+
+Admin> SELECT * FROM runtime_mysql_servers;
+Empty set (0.00 sec)
+```
+```mysql
+LOAD MYSQL SERVERS TO RUNTIME;
+SAVE MYSQL SERVERS TO DISK;
+LOAD MYSQL SERVERS FROM DISK;
+SAVE MYSQL SERVERS FROM RUNTIME;
 ```
 ```mysql
 Admin> SHOW CREATE TABLE mysql_users\G
@@ -308,4 +371,25 @@ Create Table: CREATE TABLE mysql_users (
     PRIMARY KEY (username, backend),
     UNIQUE (username, frontend))
 1 row in set (0.00 sec)
+```
+
+## update config file
+#### (and why doesn't work)
+
+```bash
+vi /etc/proxysql.cnf
+service proxysql restart
+```
+```mysql
+Admin> SHOW VARIABLES LIKE 'mysql-default_query_timeout';
+```
+
+
+### Upgrade
+Install the new package and restart.  
+Ex:
+```bash
+wget https://github.com/sysown/proxysql/releases/download/v1.3.6/proxysql_1.3.6-ubuntu14_amd64.deb
+dpkg -i proxysql_1.3.6-ubuntu14_amd64.deb
+service proxysql restart
 ```
